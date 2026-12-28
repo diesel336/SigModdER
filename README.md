@@ -196,12 +196,14 @@ More web views: [main page in Russian](screenshots/web_main_ru.png) ·
 
 ## 3. What was changed in the mod
 
-The build in the archive is the current 16R1 build: the unified base plus the UI extension
-(`ui_ext`). The exact file name and MD5 are shown in the tool and in the `mods/` list.
+The build in the archive is the 16R1 mod build: the unified base, the UI extension
+(`ui_ext`) and the plus-sign option (`plus_sign`). The exact file name and MD5 are shown in
+the tool and in the `mods/` list.
 
 | | Stock 16R1 | Mod build |
 |---|---|---|
 | Number screen | stock digit layout (speed-dependent) | **7 digits** (5/6/7 selectable per speed); sign does not move digits |
+| Positive sign | positive values have a blank leading position | **explicit `+`** in the main DCV/DCI/TEMP readout; `+` and `−` share the same fixed slot, digits do not move; can be disabled (`<plus>0</plus>`) |
 | Bar graph | separate “Bar” display mode only | **50-segment bar in the Number screen** (DCV bipolar and 9 functions unipolar) |
 | Colours | stock yellow/black | **stock / dark / light** themes; language key toggles the theme |
 | Limits | common, units lost after reboot | **per-mode slots**; 600 mV / 0.7 V survive reboot |
@@ -222,9 +224,12 @@ The build in the archive is the current 16R1 build: the unified base plus the UI
   themes are enabled (`<theme>0|1|2</theme>`), or use the web panel / SigModdER settings.
 - **Rounded softkeys** in both themes: top corners 4/2/1/1 px, body down to the screen bottom,
   subtle 2 px border (dark: `0x505050`, light: `0x202020`); geometry of stock buttons is kept.
-- **Readability:** the minus sign occupies its own slot and no longer shifts the digits; the
-  value is right-aligned. (Grey leading zeros were an intermediate colour experiment and are
-  not part of the current unified build.)
+- **Readability:** the value is right-aligned; the sign (`+` or `−`) occupies its own fixed
+  slot and never shifts the digits. In DCV, DCI and TEMP positive values (including zero)
+  show an explicit `+` in the same slot as the minus (compact glyph matched to the minus
+  width); other modes keep the stock blank/`−` style. The plus sign can be turned off in
+  the settings (`<plus>0</plus>`). (Grey leading zeros were an intermediate colour
+  experiment and are not part of the current build.)
 - **Accents:** header, separators and bar use the cyan/white palette; the Fail state stays red.
   LCD R/B channel order is corrected for the themed modes, so the panel shows the intended
   cyan header, orange labels and white digits.
@@ -247,6 +252,10 @@ The build in the archive is the current 16R1 build: the unified base plus the UI
   - default **7 / 7 / 7** (Slow / Middle / Fast); selectable **5 / 6 / 7** in the web panel or
     in `sdm_mod.xml` (`<display><slow>7</slow><mid>7</mid><fast>7</fast></display>`);
   - the “stock” precision column in the settings dialog shows 6/5/5 for reference.
+- **Explicit plus sign** in DCV, DCI and TEMP: non-negative values (including zero) show
+  `+`, negative values show `−`; the sign sits in the fixed slot left of the digits and is
+  implemented with a compact plus glyph whose width/advance match the minus. Digits stay
+  right-aligned and do not move when the sign changes. Switchable via `<plus>0</plus>`.
 - **Bar overlay is draw-only:** it is rendered into the GUI back buffer before the stock
   `lcd_paint` copies the frame to the framebuffer; ADC, SPI, timings, calibration and the
   measurement buffer are untouched. No flicker, no extra SCPI traffic.
@@ -334,6 +343,7 @@ and read by the app in the `sdm_bpr` task every ~0.5 s.
   <ui><lang>en</lang><stats>0</stats></ui>
   <display><slow>7</slow><mid>7</mid><fast>7</fast></display>
   <cont_search>0</cont_search>         <!-- 1 = continuity short-search beeper -->
+  <plus>1</plus>                       <!-- 1 = explicit + in DCV/DCI/TEMP, 0 = off -->
   <buzzer>
     <cont_max>100</cont_max>           <!-- zone 1 upper limit, mV -->
     <double_max>1000</double_max>      <!-- zone 2 upper limit, mV -->
@@ -350,8 +360,8 @@ and read by the app in the `sdm_bpr` task every ~0.5 s.
 ```
 
 The old single-byte `usr/config/sdm_theme` file is still read as a fallback if the XML is
-missing. `lang` and `stats` are web-panel preferences; `slow/mid/fast` and `cont_search` are
-read by the UI extension; `buzzer` is read by the mod. The file must stay ≤ 511 bytes.
+missing. `lang` and `stats` are web-panel preferences; `slow/mid/fast`, `cont_search` and
+`plus` are read by the UI extension; `buzzer` is read by the mod. The file must stay ≤ 511 bytes.
 
 ---
 
@@ -377,7 +387,7 @@ http://<instrument-ip>/        or        http://sdm.local/
   triggering (`TRIG:SOUR IMM`, `TRIG:COUN INF`, `INIT`), so the instrument does not freeze in
   “single trigger”. The SCPI socket closes after 8 s of inactivity so EasyDMM/SCPI can be used
   again.
-- **Lightweight:** one static ARM binary (~209 KB), single-threaded, RSS ≈ 180 KB, ≈ 1 % CPU
+- **Lightweight:** one static ARM binary (~212 KB), single-threaded, RSS ≈ 180 KB, ≈ 1 % CPU
   with an open browser page.
 - **No authentication** — run it only on a trusted LAN.
 
@@ -385,7 +395,9 @@ http://<instrument-ip>/        or        http://sdm.local/
 
 - **Live screen:** header, function banner, 7-digit value, unit, `overload` / `open` /
   no-data states, 50-segment bar graph (bipolar DCV, unipolar others), range label, six
-  softkeys.
+  softkeys. The value is right-aligned with a fixed sign slot: in DCV, DCI and TEMP it shows
+  `+` or `−` (when the plus option is on), the sign is drawn as a compact glyph matching the
+  minus width, and the digits do not jump when the sign appears or changes.
 - **12 functions** in one compact row: DCV, ACV, DCI, ACI, Ω 2W, Ω 4W, CAP, CONT, DIODE, FREQ,
   PERIOD, TEMP.
 - **Softkeys / menus:** Range (exact range lists, Auto + manual), Speed (Slow/Middle/Fast),
@@ -415,6 +427,8 @@ http://<instrument-ip>/        or        http://sdm.local/
   - Digits by speed: Slow / Mid / Fast → 5 / 6 / 7 (base stock values 6/5/5 shown for
     reference; default 7/7/7);
   - Short search in CONTINUITY: on/off (Threshold is the upper search limit);
+  - Plus sign in the main DCV/DCI/TEMP readout: on/off (`+` instead of the blank positive
+    sign; `+` and `−` stay in the same slot and the digits do not move);
   - Diode beeper zones: 4 zones with boundaries in mV, any sound per zone
     (Continuous / Double / Single / Triple), zone 4 on/off.
   Saving writes `sdm_mod.xml` atomically; no reboot, the app applies it in ~0.5 s.
@@ -888,12 +902,13 @@ USB-флешка нужна только для передачи файлов п
 
 ## 3. Что изменено в моде
 
-В архиве — текущая сборка 16R1: единая база плюс расширение интерфейса (`ui_ext`). Точное
-имя файла и MD5 видны в утилите и в списке `mods/`.
+В архиве — сборка мода 16R1: единая база, расширение интерфейса (`ui_ext`) и опция знака
+«+» (`plus_sign`). Точное имя файла и MD5 видны в утилите и в списке `mods/`.
 
 | | Сток 16R1 | Сборка мода |
 |---|---|---|
 | Экран Number | стоковое поле (зависит от скорости) | **7 разрядов** (5/6/7 выбираются для каждой скорости); знак не сдвигает цифры |
+| Плюс у положительных значений | ведущая позиция пустая | **явный `+`** в основном отсчёте DCV/DCI/TEMP; `+` и `−` в одном фиксированном слоте, цифры не двигаются; отключается (`<plus>0</plus>`) |
 | Барграф | только отдельный режим «Bar» | **50-сегментный барграф прямо в экране Number** (DCV — двуполярный, ещё 9 функций — однополярный) |
 | Цвета | стоковые жёлто-чёрные | темы **сток / тёмная / светлая**; переключение тем кнопкой языка |
 | Лимиты | общие, единицы теряются после перезагрузки | **слоты по режимам**; 600 мВ / 0,7 В переживают перезагрузку |
@@ -916,9 +931,13 @@ USB-флешка нужна только для передачи файлов п
 - **Скруглённые софткеи** в обеих темах: верхние углы 4/2/1/1 px, тело доходит до нижнего
   края экрана, рамка 2 px (тёмная тема `0x505050`, светлая `0x202020`); геометрия стоковых
   кнопок не меняется.
-- **Читаемость:** минус занимает отдельный слот и больше не сдвигает цифры; число
-  выровнено по правому краю. Незначащие ведущие нули в текущей сборке не перекрашиваются
-  (серые нули были в промежуточной цветной ветке), но раскладка и знак зафиксированы.
+- **Читаемость:** число выровнено по правому краю; знак (`+` или `−`) занимает отдельный
+  фиксированный слот и не сдвигает цифры. В DCV, DCI и TEMP положительные значения (включая
+  ноль) показываются с явным `+` в том же слоте, что и минус (компактный глиф, подогнанный
+  по ширине под минус); в остальных режимах остаётся стоковый стиль (пусто/`−`). Плюс можно
+  отключить в настройках (`<plus>0</plus>`). Незначащие ведущие нули в текущей сборке не
+  перекрашиваются (серые нули были в промежуточной цветной ветке), но раскладка и знак
+  зафиксированы.
 - **Акценты:** заголовок, разделители и бар — в бирюзово-белой гамме; состояние Fail
   остаётся красным. Для тем исправлен порядок каналов R/B LCD, поэтому на панели видны
   задуманные бирюзовый заголовок, оранжевые подписи и белые цифры.
@@ -943,6 +962,10 @@ USB-флешка нужна только для передачи файлов п
   - по умолчанию **7 / 7 / 7** (Slow / Middle / Fast); в веб-панели или в `sdm_mod.xml`
     выбирается **5 / 6 / 7** (`<display><slow>7</slow><mid>7</mid><fast>7</fast></display>`);
   - в окне настроек рядом показана стоковая точность 6/5/5 для справки.
+- **Явный знак «+»** в DCV, DCI и TEMP: неотрицательные значения (включая ноль) показывают
+  `+`, отрицательные — `−`; знак стоит в фиксированном слоте слева от цифр и реализован
+  компактным глифом, совпадающим с минусом по ширине и сдвигу. Цифры остаются выровнены по
+  правому краю и не двигаются при смене знака. Отключается тегом `<plus>0</plus>`.
 - **Оверлей только рисует:** барграф добавляется в back buffer GUI до того, как стоковый
   `lcd_paint` скопирует кадр в framebuffer. АЦП, SPI, тайминги, калибровка и буфер
   измерений не затрагиваются. Без мерцания и без лишнего SCPI-трафика.
@@ -1030,6 +1053,7 @@ USB-флешка нужна только для передачи файлов п
   <ui><lang>en</lang><stats>0</stats></ui>
   <display><slow>7</slow><mid>7</mid><fast>7</fast></display>
   <cont_search>0</cont_search>         <!-- 1 = поисковая пищалка в CONTINUITY -->
+  <plus>1</plus>                       <!-- 1 = явный + в DCV/DCI/TEMP, 0 = выключен -->
   <buzzer>
     <cont_max>100</cont_max>           <!-- верхняя граница зоны 1, мВ -->
     <double_max>1000</double_max>      <!-- верхняя граница зоны 2, мВ -->
@@ -1046,8 +1070,8 @@ USB-флешка нужна только для передачи файлов п
 ```
 
 Старый однобайтовый файл `usr/config/sdm_theme` читается как fallback, если XML
-отсутствует. `lang` и `stats` — настройки веб-панели; `slow/mid/fast` и `cont_search`
-читает расширение интерфейса; `buzzer` — сам мод. Размер файла — не более 511 байт.
+отсутствует. `lang` и `stats` — настройки веб-панели; `slow/mid/fast`, `cont_search` и
+`plus` читает расширение интерфейса; `buzzer` — сам мод. Размер файла — не более 511 байт.
 
 ---
 
@@ -1073,7 +1097,7 @@ http://<ip-прибора>/        или        http://sdm.local/
   непрерывный запуск (`TRIG:SOUR IMM`, `TRIG:COUN INF`, `INIT`), чтобы прибор не завис в
   «одиночном запуске». При простое 8 с SCPI-сокет закрывается, чтобы освободить слот для
   EasyDMM/SCPI.
-- **Лёгкий:** один статический ARM-бинарник (~209 КБ), один поток, RSS ≈ 180 КБ, ≈ 1 % CPU
+- **Лёгкий:** один статический ARM-бинарник (~212 КБ), один поток, RSS ≈ 180 КБ, ≈ 1 % CPU
   при открытой в браузере странице.
 - **Без авторизации** — держите панель только в доверенной локальной сети.
 
@@ -1081,7 +1105,10 @@ http://<ip-прибора>/        или        http://sdm.local/
 
 - **Живой экран:** шапка, баннер функции, 7-разрядное значение, единица, состояния
   `overload` / `open` / «нет данных», 50-сегментный барграф (DCV — двуполярный, остальные —
-  однополярный), подпись диапазона, шесть софткеев.
+  однополярный), подпись диапазона, шесть софткеев. Значение выровнено по правому краю с
+  фиксированным слотом знака: в DCV, DCI и TEMP показываются `+` или `−` (если опция плюса
+  включена), знак рисуется компактным глифом по ширине минуса, цифры не прыгают при
+  появлении или смене знака.
 - **12 функций** в одном компактном ряду: DCV, ACV, DCI, ACI, Ω 2W, Ω 4W, CAP, CONT, DIODE,
   FREQ, PERIOD, TEMP.
 - **Софткеи и меню:** Range (точные списки диапазонов, Auto + ручные), Speed
@@ -1111,6 +1138,8 @@ http://<ip-прибора>/        или        http://sdm.local/
   - «Разряды по скоростям»: Slow / Mid / Fast → 5 / 6 / 7 (для справки показаны стоковые
     6/5/5; по умолчанию 7/7/7);
   - «Поиск КЗ в CONTINUITY»: вкл/выкл (Threshold — верхняя граница поиска);
+  - «Знак «+» в основном отсчёте»: вкл/выкл (`+` вместо пустой ведущей позиции; `+` и `−`
+    остаются в одном слоте, цифры не двигаются);
   - «Диодная пищалка · зоны по |V|»: 4 зоны с границами в мВ, любой звук для каждой зоны
     (непрерывный / двойной / одинарный / тройной), вкл/выкл 4-й зоны.
   Сохранение атомарно пишет `sdm_mod.xml`; перезагрузка не нужна, приложение применяет

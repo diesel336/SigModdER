@@ -16,14 +16,14 @@
 
 <p align="center">
   <b>Download / Скачать:</b>
-  <a href="https://github.com/diesel336/SigModdER/releases/latest/download/SigModdER_beta03.zip">SigModdER_beta03.zip</a>
+  <a href="https://github.com/diesel336/SigModdER/releases/latest">latest release / последний релиз</a>
 </p>
 
 ---
 
 ## English
 
-> **Short version.** The release archive contains a Windows utility (`SigModdER_beta03.exe`),
+> **Short version.** The release archive contains a Windows utility (`SigModdER_<version>.exe`),
 > the mod build for the instrument (`mods/`) and the web-panel daemon (`web/`). The utility
 > prepares a USB drive, guides the 15R1 → 16R1 firmware update if needed, opens protected telnet, enables DHCP,
 > makes a backup, installs the mod, installs/removes the web panel, edits the mod settings and
@@ -64,44 +64,54 @@ not stored in the Git tree because GitHub does not accept files larger than 100 
 repository contains the README and the screenshots.
 
 ```text
-SigModdER_beta03.zip
-├─ SigModdER_beta03.exe                  Windows deployment tool (one EXE, no Python needed)
-├─ README.txt                            tool manual (English + Russian)
+SigModdER_<version>.zip
+├─ SigModdER_<version>.exe                   Windows deployment tool (one EXE, no Python needed)
+├─ README.txt                              tool manual (English + Russian)
 ├─ mods/
-│  └─ 20261228-1456_326eaa51_ui_ext.app  instrument mod build (current)
+│  └─ <YYYYMMDD-HHMM>_<md5-8>_<name>.app   instrument mod build (current)
 └─ web/
-   └─ SigModWeb_beta001                  web panel daemon (ARM ELF, sdmwebd)
+   └─ SigModWeb_<version>                  web panel daemon (ARM ELF, sdmwebd)
 ```
+
+Here `<version>` is the actual suffix of the release (for example `beta03`); the real names
+are always shown on the Releases page and inside the archive.
 
 | Component | File | What it is |
 |---|---|---|
-| **Deployment tool** | `SigModdER_beta03.exe` | Windows GUI wizard and manager: USB drive, firmware update instructions, telnet, DHCP, backup, mod installation, web panel, `sdm_mod.xml` editor, rollback. |
-| **Mod** | `mods/20261228-1456_326eaa51_ui_ext.app` | Patched `sdm_mod.app` for the instrument. Replaces the running application; stock `sdm.app` stays on the instrument as a rollback copy. |
-| **Web panel** | `web/SigModWeb_beta001` | Static ARM binary `sdmwebd` (~209 KB): HTTP + SSE + SCPI bridge. Installed to the instrument separately from the mod. |
+| **Deployment tool** | `SigModdER_<version>.exe` | Windows GUI wizard and manager: USB drive, firmware update instructions, telnet, DHCP, backup, mod installation, web panel, `sdm_mod.xml` editor, rollback. |
+| **Mod** | `mods/<YYYYMMDD-HHMM>_<md5-8>_<name>.app` | Patched `sdm_mod.app` for the instrument. Replaces the running application; stock `sdm.app` stays on the instrument as a rollback copy. |
+| **Web panel** | `web/SigModWeb_<version>` | Static ARM binary `sdmwebd` (~209 KB): HTTP + SSE + SCPI bridge. Installed to the instrument separately from the mod. |
 
 **How it fits together**
 
 ```text
-                 ┌──────────────────────────────────────────────┐
-  Windows PC     │  SigModdER_beta03.exe                        │
-  (USB / LAN) ──▶│  wizard · backup · telnet/DHCP · mods · web  │
-                 └───────────────┬──────────────────────────────┘
-                                 │ telnet (23) / SCPI (5025) / USB (ADS)
-                                 ▼
-  SDM3055X-E     ┌──────────────────────────────────────────────┐
-  (16R1)         │  sdm_mod.app  ◀── mod  (mods/*.app)          │
-                 │  sdmwebd      ◀── web  (web/SigModWeb_*)     │
-                 │  sdm_mod.xml  ◀── shared settings            │
-                 │  DMM_calibration.xml  — never touched        │
-                 └──────────────────────────────────────────────┘
+  Windows PC (LAN only)                         SDM3055X-E (16R1)
+  ┌────────────────────────────┐   LAN: telnet 23   ┌────────────────────────────┐
+  │ SigModdER_<version>.exe    │   SCPI 5025        │ sdm_mod.app  ◀ mod         │
+  │ wizard · backup · mods     │   HTTP 80          │ sdmwebd      ◀ web panel   │
+  │ web · XML settings         │ ─────────────────▶ │ sdm_mod.xml  ◀ settings    │
+  └────────────────────────────┘                    │ DMM_calibration.xml        │
+                                                    │ (never touched)            │
+  USB flash drive (FAT32) ── ADS files ──▶ Firmware Update on the instrument
 ```
+
+PC ↔ instrument communication is **LAN only**; a USB cable between the PC and the instrument
+is not used. The USB flash drive is only needed to pass the firmware ADS files to the
+instrument's *Firmware Update* (see [Requirements](#requirements) below).
 
 **Key properties**
 
-- For firmware **2.02.01.16R1** only. For a 15R1 instrument the wizard prepares the USB drive
-  with `16R1_15TO16.ADS` (the official 16R1 with `product_id` changed 11501 → 11500) and
-  explains how to flash it via *Firmware Update*; the wizard itself does **not** flash the
-  firmware — the update is started on the instrument by the user.
+- **LAN only between PC and instrument:** the PC connects to the instrument over the local
+  network — telnet (port 23), SCPI (port 5025) and HTTP (port 80, when the web panel is
+  installed). No USB cable between the PC and the instrument is used.
+- **USB flash drive (FAT32)** is only needed to carry the firmware ADS files to the
+  instrument's *Firmware Update*; the wizard prepares it on the PC.
+- **Full update path: 15R1 → 16R1.** For this flow the instrument must be on **15R1** first:
+  the wizard prepares the USB drive with `16R1_15TO16.ADS` (the official 16R1 with
+  `product_id` changed 11501 → 11500) and explains how to flash it to 16R1 via *Firmware
+  Update*; the wizard itself does **not** flash the firmware — the update is started on the
+  instrument by the user. The mod is built for **2.02.01.16R1**; if the instrument is already
+  on 16R1, the 15R1 → 16R1 step is skipped.
 - The mod is a single `.app` file with patches only; the measurement algorithms, ADC, SPI,
   calibration data and serial number are not rewritten.
 - The web panel does not patch `sdm.app` / `sdm_mod.app`: it reads telemetry passively from
@@ -154,10 +164,19 @@ SigModdER_beta03.zip
 
 | Desktop, English | Settings dialog, English |
 |---|---|
-| <img src="screenshots/web_main_en.png" width="520" alt="SigModWeb main page, English"> | <img src="screenshots/web_settings_en.png" width="520" alt="SigModWeb mod settings, English"> |
-| <img src="screenshots/web_graph_en.png" width="520" alt="SigModWeb graph"> | <img src="screenshots/web_stats_en.png" width="520" alt="SigModWeb statistics"> |
-| <img src="screenshots/web_diode_buffer_en.png" width="520" alt="SigModWeb DIODE measurement buffer"> | <img src="screenshots/web_diode_open_en.png" width="520" alt="SigModWeb DIODE open"> |
-| <img src="screenshots/web_hold_en.png" width="520" alt="SigModWeb Hold"> | <img src="screenshots/web_mobile_en.png" width="380" alt="SigModWeb on a phone"> |
+| <img src="screenshots/web_main_en.png" width="520" alt="SigModWeb main page, English"><br><em>Main page</em> | <img src="screenshots/web_settings_en.png" width="520" alt="SigModWeb mod settings, English"><br><em>Mod settings</em> |
+| <img src="screenshots/web_graph_en.png" width="520" alt="SigModWeb graph"><br><em>Graph</em> | <img src="screenshots/web_stats_en.png" width="520" alt="SigModWeb statistics"><br><em>Statistics</em> |
+| <img src="screenshots/web_diode_buffer_en.png" width="520" alt="SigModWeb DIODE measurement buffer"><br><em>DIODE buffer</em> | <img src="screenshots/web_diode_open_en.png" width="520" alt="SigModWeb DIODE open"><br><em>DIODE open</em> |
+
+<p align="center">
+  <img src="screenshots/web_hold_en.png" width="520" alt="SigModWeb Hold"><br>
+  <em>Hold: freezes the reading on the page and on the instrument.</em>
+</p>
+
+<p align="center">
+  <img src="screenshots/web_mobile_en.png" width="300" alt="SigModWeb on a phone"><br>
+  <em>Adaptive layout on a phone.</em>
+</p>
 
 | Real device captures (Russian UI) | |
 |---|---|
@@ -177,9 +196,8 @@ More web views: [main page in Russian](screenshots/web_main_ru.png) ·
 
 ## 3. What was changed in the mod
 
-The current build is `20261228-1456_326eaa51_ui_ext.app`
-(MD5 `326eaa51fbb659857d2f839f01d2ea57`, 7,731,368 bytes), built on top of the unified
-16R1 base (`e6e4b772`) plus the UI extension.
+The build in the archive is the current 16R1 build: the unified base plus the UI extension
+(`ui_ext`). The exact file name and MD5 are shown in the tool and in the `mods/` list.
 
 | | Stock 16R1 | Mod build |
 |---|---|---|
@@ -425,9 +443,19 @@ stops `sdmwebd`, removes autostart and mDNS, and restores the original avahi con
 
 ## 5. SigModdER: deployment tool
 
-`SigModdER_beta03.exe` is a single-file Windows application (Tkinter, Python and assets
+`SigModdER_<version>.exe` is a single-file Windows application (Tkinter, Python and assets
 bundled; no Python or Internet needed on the target PC). UI language: English / Russian
 (selected on first start, switchable in the header).
+
+<p align="center">
+  <img src="screenshots/tool_main.png" width="680" alt="SigModdER main window"><br>
+  <em>SigModdER main window (English UI): calibration status, web panel, mod folder and actions.</em>
+</p>
+
+<p align="center">
+  <img src="screenshots/tool_language.png" width="360" alt="SigModdER language chooser"><br>
+  <em>First launch: English or Русский.</em>
+</p>
 
 **5-step wizard**
 
@@ -475,10 +503,10 @@ bundled; no Python or Internet needed on the target PC). UI language: English / 
   `YYYYMMDD-HHMM_<first 8 hex MD5>_<name>.app`. The tool checks the date/time and that the
   MD5 matches the filename, shows builds newest-first and installs the selected one. You can
   pick another folder with “Folder…”.
-- `web/` — external folder with web panel versions: `SigModWeb_beta001`, `SigModWeb_beta002`,
-  … (ARM ELF only). The tool scans versions, shows them newest-first and installs the
-  selected one; if the folder is empty it falls back to the built-in version. The version is
-  also shown on the page itself.
+- `web/` — external folder with web panel versions: `SigModWeb_<version>` (ARM ELF only).
+  The tool scans versions, shows them newest-first and installs the selected one; if the
+  folder is empty it falls back to the built-in version. The version is also shown on the
+  page itself.
 
 **Requirements**
 
@@ -492,24 +520,47 @@ bundled; no Python or Internet needed on the target PC). UI language: English / 
 
 ## 6. Installation
 
+### Requirements
+
+**Before any action, the multimeter must be on 15R1.** The wizard handles the update to
+16R1: it prepares the USB drive with `16R1_15TO16.ADS` and explains the steps; you
+start *Firmware Update* on the instrument yourself (the wizard does not flash the
+firmware). The mod itself is built for **2.02.01.16R1**, so after this update step the
+instrument is on 16R1. If the instrument is already on 16R1, the 15R1 → 16R1 step is skipped.
+
+Before you start, make sure:
+
+1. **LAN:** the PC and the multimeter are connected to the same LAN (Ethernet). The PC talks
+   to the instrument only over LAN — telnet (port 23), SCPI (port 5025) and HTTP (port 80,
+   when the web panel is installed). No USB cable between the PC and the instrument is used.
+2. **USB flash drive:** a FAT32 flash drive (MBR) for the wizard's firmware files
+   (`16R1_ORIG.ADS`, `16R1_15TO16.ADS`, `16R1_TELNET.ADS`). The wizard checks FAT32 + MBR
+   and can format the drive if needed (UAC, all data is erased). The flash drive is used only
+   for the instrument's *Firmware Update*; it is not a PC connection.
+3. Windows 10/11 x64; PowerShell 5.1 (built-in) for USB checking/formatting; administrator
+   rights only for formatting the USB drive (UAC); the folder with the tool must be writable
+   (`backups\`, `logs\`, `data\`); on first launch allow incoming connections in Windows
+   Firewall for the private network; no Internet is needed on the target PC.
+
 ### Recommended: SigModdER
 
-1. Download `SigModdER_beta03.zip` from the link at the top (Releases) and unpack it into any
-   writable folder (for example `C:\SigModdER\`). Keep `SigModdER_beta03.exe`, `mods\` and
-   `web\` next to each other.
-2. Connect the instrument to the LAN (Ethernet) and to the PC (same network / DHCP or static
-   IP). For the very first install you also need a USB flash drive (FAT32, MBR).
-3. Run `SigModdER_beta03.exe`. Connect with the IP shown on the instrument. If the instrument
-   is on 15R1, the wizard prepares the USB drive with `16R1_15TO16.ADS` and explains how to
-   flash it on the instrument via *Firmware Update*; you perform the flash yourself.
+1. Download the release archive from the **Releases** link at the top and unpack it into any
+   writable folder (for example `C:\SigModdER\`). Keep the tool EXE, `mods\` and `web\` next
+   to each other.
+2. Configure the network: connect the instrument to the LAN and set DHCP or a static IP in the
+   same subnet as the PC; the IP shown on the instrument is used for the connection.
+3. Run the tool EXE. If the instrument is on 15R1, the wizard prepares the USB drive with
+   `16R1_15TO16.ADS` and explains how to flash it on the instrument via *Firmware Update*;
+   you perform the flash yourself.
 4. Click **Open wizard** and follow the 5 steps (USB → clean 16R1 → network/DHCP check →
    temporary telnet at 90 % → auto setup and mod). When the panel is in Remote mode after the
    SCPI check, press **Shift (Local)** on the instrument.
-5. In the wizard, pick `20261228-1456_326eaa51_ui_ext.app` from `mods/` and click **Install
-   selected mod**. Wait for the reboot and SCPI check; press **Shift (Local)** again if asked.
+5. In the wizard, pick the build shown in `mods/` (the latest build is at the top) and click
+   **Install selected mod**. Wait for the reboot and SCPI check; press **Shift (Local)**
+   again if asked.
 6. **Web panel:** in the main window’s “Web panel” card click **Install / Reinstall** (or
-   **Check** first). The panel `SigModWeb_beta001` is installed with autostart and mDNS; no
-   reboot required. Open `http://<ip>/` or `http://sdm.local/` by **Open in browser**.
+   **Check** first). The panel from `web/` is installed with autostart and mDNS; no reboot
+   required. Open `http://<ip>/` or `http://sdm.local/` by **Open in browser**.
 7. **Mod settings:** click **Mod settings (XML)…** in the tool, or use the gear icon in the
    web panel. Choose the theme (stock / dark / light), digits by speed (5/6/7), continuity
    short-search beeper and diode buzzer zones; **Save** — applied in about 0.5 s.
@@ -528,7 +579,7 @@ copy the mod to `/tmp`, then:
 ```sh
 mount -o remount,rw /usr/bin/siglent
 cp /usr/bin/siglent/sdm.app /usr/bin/siglent/sdm.app.orig   # keep stock for rollback (if not kept yet)
-cp /tmp/20261228-1456_326eaa51_ui_ext.app /usr/bin/siglent/sdm_mod.app
+cp /tmp/<mod-build>.app /usr/bin/siglent/sdm_mod.app
 chmod 755 /usr/bin/siglent/sdm_mod.app
 # there must be exactly one *.app in /usr/bin/siglent
 ls /usr/bin/siglent/*.app
@@ -545,7 +596,7 @@ without `chmod 755`.
 - Instrument: `*IDN?` → `SDM3055X-E 2.02.01.16R1`; `SYST:ERR?` → `0,"No error"`.
 - The tool’s green line shows serial, telnet, DHCP, mod and calibration status.
 - Open the web panel at the instrument IP or `http://sdm.local/`; the header shows the daemon
-  version (`beta001`) and live PID.
+  version and live PID.
 - Calibration file on the instrument must still be
   `firmdata0/DMM_calibration.xml` with MD5 `a308404dab413150cdaa734804e8900c`.
 
@@ -553,16 +604,15 @@ without `chmod 755`.
 
 ## 7. Verification and checksums
 
-MD5 sums of the release files (also checked by the tool):
+The tool verifies the package files itself: every item is checked against its MD5 and the
+result is written to the log. The mod file name contains the first 8 hex digits of its MD5:
 
-| File | Size, bytes | MD5 |
-|---|---:|---|
-| `mods/20261228-1456_326eaa51_ui_ext.app` | 7,731,368 | `326eaa51fbb659857d2f839f01d2ea57` |
-| `web/SigModWeb_beta001` | 213,900 | `bde0e2586a2eaf7b9dda8e582c807130` |
-| `SigModdER_beta03.exe` | 123,341,802 | `1dc9d1cf412847d8e8603039d5c44a18` |
-| `SigModdER_beta03.zip` | 126,179,390 | `ef5d3e6a33d148a004b4db4072260ca4` |
+```text
+YYYYMMDD-HHMM_<first 8 hex MD5>_<name>.app
+```
 
-Reference files used by the wizard (embedded in the EXE, shown here for verification):
+The MD5 of the current release archive is published on the **Releases** page. The reference
+files embedded in the tool (stock app and firmware assets) are stable:
 
 | File | Size, bytes | MD5 | Purpose |
 |---|---:|---|---|
@@ -572,15 +622,13 @@ Reference files used by the wizard (embedded in the EXE, shown here for verifica
 | `NET.ADS` | 35,656,519 | `0fae8ed55c7c2133b4bf2b2ecb5eb245` | temporary telnet (`16R1_TELNET.ADS`) |
 
 - `sdm_mod.xml` is written atomically; its size is limited to 511 bytes.
-- Name of the mod file must match the scheme
-  `YYYYMMDD-HHMM_<first 8 hex MD5>_<name>.app`; the tool checks the MD5 before installing.
-- Before publishing/reuploading, re-check `SigModdER_beta03.zip` — its MD5 covers the ZIP
-  container, so any re-pack changes it.
+- The tool refuses to install a mod whose file name MD5 does not match the file.
+- After downloading, compare the archive MD5 with the value on the Releases page:
 
 ```powershell
 # Windows PowerShell / cmd
-Get-FileHash -Algorithm MD5 .\SigModdER_beta03.zip
-certutil -hashfile .\SigModdER_beta03.zip MD5
+Get-FileHash -Algorithm MD5 .\SigModdER_*.zip
+certutil -hashfile .\SigModdER_*.zip MD5
 ```
 
 ---
@@ -622,9 +670,10 @@ certutil -hashfile .\SigModdER_beta03.zip MD5
 
 ## 9. Limitations and notes
 
-- **16R1 only.** The build targets firmware 2.02.01.16R1. On 15R1, first flash
-  `16R1_15TO16.ADS` on the instrument via *Firmware Update*; the wizard prepares the USB drive
-  and explains the steps (it does not run the firmware update itself).
+- **16R1 only.** The build targets firmware 2.02.01.16R1. The full update flow starts from
+  15R1: the wizard prepares the USB drive with `16R1_15TO16.ADS` and explains the steps; you
+  start *Firmware Update* on the instrument yourself (it does not run the firmware update
+  itself).
 - **No calibration or measurement algorithm changes.** The mod is a UI/control patch; the
   measured value chain, ADC and calibration are stock. The SCPI 2W fix only removes an extra
   UI refresh call.
@@ -668,7 +717,7 @@ certutil -hashfile .\SigModdER_beta03.zip MD5
 
 ## Русский
 
-> **Коротко.** В архиве лежат утилита для Windows (`SigModdER_beta03.exe`), сборка мода для
+> **Коротко.** В архиве лежат утилита для Windows (`SigModdER_<version>.exe`), сборка мода для
 > прибора (`mods/`) и демон веб-панели (`web/`). Утилита готовит флешку, при необходимости
 > объясняет, как обновить 15R1 → 16R1, открывает защищённый telnet, включает DHCP, снимает
 > бэкап, ставит мод, устанавливает/удаляет веб-панель, редактирует настройки мода и
@@ -708,44 +757,53 @@ ZIP прикреплён к разделу **Releases** репозитория (
 скриншоты.
 
 ```text
-SigModdER_beta03.zip
-├─ SigModdER_beta03.exe                  утилита для Windows (один EXE, Python не нужен)
-├─ README.txt                            руководство к утилите (English + Русский)
+SigModdER_<version>.zip
+├─ SigModdER_<version>.exe                   утилита для Windows (один EXE, Python не нужен)
+├─ README.txt                              руководство к утилите (English + Русский)
 ├─ mods/
-│  └─ 20261228-1456_326eaa51_ui_ext.app  сборка мода для прибора (текущая)
+│  └─ <YYYYMMDD-HHMM>_<md5-8>_<name>.app   сборка мода для прибора (текущая)
 └─ web/
-   └─ SigModWeb_beta001                  демон веб-панели (ARM ELF, sdmwebd)
+   └─ SigModWeb_<version>                  демон веб-панели (ARM ELF, sdmwebd)
 ```
+
+Здесь `<version>` — фактический суффикс релиза (например, `beta03`); реальные имена всегда
+видны на странице Releases и внутри архива.
 
 | Компонент | Файл | Что это |
 |---|---|---|
-| **Утилита установки** | `SigModdER_beta03.exe` | Мастер и менеджер для Windows: подготовка флешки, инструкция по прошивке, telnet, DHCP, бэкап, установка мода, веб-панель, редактор `sdm_mod.xml`, откат. |
-| **Мод** | `mods/20261228-1456_326eaa51_ui_ext.app` | Пропатченный `sdm_mod.app` для прибора. Заменяет рабочее приложение; стоковый `sdm.app` остаётся на приборе как копия для отката. |
-| **Веб-панель** | `web/SigModWeb_beta001` | Статический ARM-бинарник `sdmwebd` (~209 КБ): HTTP + SSE + SCPI-мост. Ставится на прибор отдельно от мода. |
+| **Утилита установки** | `SigModdER_<version>.exe` | Мастер и менеджер для Windows: подготовка флешки, инструкция по прошивке, telnet, DHCP, бэкап, установка мода, веб-панель, редактор `sdm_mod.xml`, откат. |
+| **Мод** | `mods/<YYYYMMDD-HHMM>_<md5-8>_<name>.app` | Пропатченный `sdm_mod.app` для прибора. Заменяет рабочее приложение; стоковый `sdm.app` остаётся на приборе как копия для отката. |
+| **Веб-панель** | `web/SigModWeb_<version>` | Статический ARM-бинарник `sdmwebd` (~209 КБ): HTTP + SSE + SCPI-мост. Ставится на прибор отдельно от мода. |
 
 **Как всё связано**
 
 ```text
-                 ┌──────────────────────────────────────────────┐
-  ПК (Windows)   │  SigModdER_beta03.exe                        │
-  (USB / LAN) ──▶│  мастер · бэкап · telnet/DHCP · mods · web   │
-                 └───────────────┬──────────────────────────────┘
-                                 │ telnet (23) / SCPI (5025) / USB (ADS)
-                                 ▼
-  SDM3055X-E     ┌──────────────────────────────────────────────┐
-  (16R1)         │  sdm_mod.app  ◀── мод  (mods/*.app)          │
-                 │  sdmwebd      ◀── веб  (web/SigModWeb_*)     │
-                 │  sdm_mod.xml  ◀── общие настройки            │
-                 │  DMM_calibration.xml  — не трогается         │
-                 └──────────────────────────────────────────────┘
+  ПК (Windows, только LAN)                      SDM3055X-E (16R1)
+  ┌────────────────────────────┐   LAN: telnet 23   ┌────────────────────────────┐
+  │ SigModdER_<version>.exe    │   SCPI 5025        │ sdm_mod.app  ◀ мод         │
+  │ мастер · бэкап · mods      │   HTTP 80          │ sdmwebd      ◀ веб-панель  │
+  │ web · XML-настройки        │ ─────────────────▶ │ sdm_mod.xml  ◀ настройки   │
+  └────────────────────────────┘                    │ DMM_calibration.xml        │
+                                                    │ (не трогается)             │
+  USB-флешка (FAT32) ── ADS-файлы ──▶ Firmware Update на приборе
 ```
+
+Связь ПК ↔ прибор — **только по LAN**; USB-кабель между ПК и прибором не используется.
+USB-флешка нужна только для передачи файлов прошивки в *Firmware Update* прибора (см.
+[«Требования»](#требования) ниже).
 
 **Главное**
 
-- Только для прошивки **2.02.01.16R1**. Для прибора на 15R1 мастер подготовит флешку с
-  файлом `16R1_15TO16.ADS` (официальный 16R1 с изменённым `product_id` 11501 → 11500) и
-  объяснит, как прошить его через *Firmware Update*; сам мастер прошивку не запускает —
-  обновление запускает пользователь на приборе.
+- **Полный сценарий обновления: 15R1 → 16R1.** Для него аппарат должен быть на **15R1**:
+  мастер подготовит флешку с `16R1_15TO16.ADS` (официальный 16R1 с изменённым
+  `product_id` 11501 → 11500) и объяснит шаги; саму прошивку через *Firmware Update*
+  запускаете вы на приборе — мастер её не запускает. Мод рассчитан на **2.02.01.16R1**;
+  если прибор уже на 16R1, шаг 15R1 → 16R1 пропускается.
+- **Связь ПК и прибора — только по LAN:** ПК подключается к прибору по локальной сети —
+  telnet (порт 23), SCPI (порт 5025) и HTTP (порт 80, если установлена веб-панель).
+  USB-кабель между ПК и прибором не используется.
+- **USB-флешка (FAT32)** нужна только для передачи ADS-файлов прошивки в *Firmware Update*
+  прибора; мастер готовит её на ПК.
 - Мод — это один файл `.app` с патчами; алгоритмы измерения, АЦП, SPI, калибровка и
   серийный номер не переписываются.
 - Веб-панель не патчит `sdm.app` / `sdm_mod.app`: телеметрия читается пассивно из
@@ -798,10 +856,19 @@ SigModdER_beta03.zip
 
 | Десктоп, English | Окно настроек, English |
 |---|---|
-| <img src="screenshots/web_main_en.png" width="520" alt="SigModWeb, главная страница (EN)"> | <img src="screenshots/web_settings_en.png" width="520" alt="SigModWeb, настройки мода (EN)"> |
-| <img src="screenshots/web_graph_en.png" width="520" alt="SigModWeb, график"> | <img src="screenshots/web_stats_en.png" width="520" alt="SigModWeb, статистика"> |
-| <img src="screenshots/web_diode_buffer_en.png" width="520" alt="SigModWeb, буфер измерений DIODE"> | <img src="screenshots/web_diode_open_en.png" width="520" alt="SigModWeb, DIODE open"> |
-| <img src="screenshots/web_hold_en.png" width="520" alt="SigModWeb, Hold"> | <img src="screenshots/web_mobile_en.png" width="380" alt="SigModWeb на телефоне"> |
+| <img src="screenshots/web_main_en.png" width="520" alt="SigModWeb, главная страница (EN)"><br><em>Главная</em> | <img src="screenshots/web_settings_en.png" width="520" alt="SigModWeb, настройки мода (EN)"><br><em>Настройки мода</em> |
+| <img src="screenshots/web_graph_en.png" width="520" alt="SigModWeb, график"><br><em>График</em> | <img src="screenshots/web_stats_en.png" width="520" alt="SigModWeb, статистика"><br><em>Статистика</em> |
+| <img src="screenshots/web_diode_buffer_en.png" width="520" alt="SigModWeb, буфер измерений DIODE"><br><em>Буфер DIODE</em> | <img src="screenshots/web_diode_open_en.png" width="520" alt="SigModWeb, DIODE open"><br><em>DIODE open</em> |
+
+<p align="center">
+  <img src="screenshots/web_hold_en.png" width="520" alt="SigModWeb, Hold"><br>
+  <em>Hold: удерживает показание на странице и на приборе.</em>
+</p>
+
+<p align="center">
+  <img src="screenshots/web_mobile_en.png" width="300" alt="SigModWeb на телефоне"><br>
+  <em>Адаптивная вёрстка на телефоне.</em>
+</p>
 
 | Реальные кадры с прибора (русский интерфейс) | |
 |---|---|
@@ -821,9 +888,8 @@ SigModdER_beta03.zip
 
 ## 3. Что изменено в моде
 
-Текущая сборка — `20261228-1456_326eaa51_ui_ext.app`
-(MD5 `326eaa51fbb659857d2f839f01d2ea57`, 7 731 368 байт). Она собрана на единой базе 16R1
-(`e6e4b772`) и расширении интерфейса (`ui_ext`).
+В архиве — текущая сборка 16R1: единая база плюс расширение интерфейса (`ui_ext`). Точное
+имя файла и MD5 видны в утилите и в списке `mods/`.
 
 | | Сток 16R1 | Сборка мода |
 |---|---|---|
@@ -1074,9 +1140,19 @@ cd /usr/bin/siglent/usr/webui && setsid ./sdmwebd >/tmp/sdmwebd.log 2>&1 < /dev/
 
 ## 5. SigModdER: утилита установки
 
-`SigModdER_beta03.exe` — приложение для Windows одним файлом (Tkinter, Python и ресурсы
+`SigModdER_<version>.exe` — приложение для Windows одним файлом (Tkinter, Python и ресурсы
 внутри; Python и интернет на целевом ПК не нужны). Язык интерфейса: русский / английский
 (выбор при первом запуске, переключается в шапке).
+
+<p align="center">
+  <img src="screenshots/tool_main.png" width="680" alt="Главное окно SigModdER"><br>
+  <em>Главное окно SigModdER (английский интерфейс): калибровка, веб-панель, папка модов и действия.</em>
+</p>
+
+<p align="center">
+  <img src="screenshots/tool_language.png" width="360" alt="Выбор языка SigModdER"><br>
+  <em>Первый запуск: English или Русский.</em>
+</p>
 
 **Мастер из 5 шагов**
 
@@ -1127,10 +1203,9 @@ cd /usr/bin/siglent/usr/webui && setsid ./sdmwebd >/tmp/sdmwebd.log 2>&1 < /dev/
   `YYYYMMDD-HHMM_<первые 8 hex MD5>_<название>.app`. Утилита проверяет дату/время и
   совпадение MD5 с именем, показывает сборки новыми сверху и ставит выбранную. Другую
   папку можно выбрать кнопкой «Папка…».
-- `web/` — внешняя папка версий веб-панели: `SigModWeb_beta001`, `SigModWeb_beta002`, …
-  (только ARM ELF). Утилита сканирует версии, показывает новыми сверху и ставит выбранную;
-  если папка пуста — использует встроенную версию из EXE. Номер версии также виден на
-  самой странице.
+- `web/` — внешняя папка версий веб-панели: `SigModWeb_<version>` (только ARM ELF).
+  Утилита сканирует версии, показывает новыми сверху и ставит выбранную; если папка пуста —
+  использует встроенную версию из EXE. Номер версии также виден на самой странице.
 
 **Требования**
 
@@ -1145,26 +1220,49 @@ cd /usr/bin/siglent/usr/webui && setsid ./sdmwebd >/tmp/sdmwebd.log 2>&1 < /dev/
 
 ## 6. Установка
 
+### Требования
+
+**Перед любыми действиями мультиметр должен быть на 15R1.** Утилита обновляет его до
+16R1: мастер подготовит флешку с `16R1_15TO16.ADS` и объяснит шаги; само обновление через
+*Firmware Update* запускаете вы на приборе (мастер прошивку не запускает). Мод рассчитан на
+**2.02.01.16R1**, поэтому после этого шага прибор оказывается на 16R1. Если прибор уже на
+16R1 — шаг 15R1 → 16R1 пропускается.
+
+Перед началом убедитесь:
+
+1. **LAN:** ПК и мультиметр подключены к одной локальной сети (Ethernet). Связь ПК с
+   прибором идёт только по LAN — telnet (порт 23), SCPI (порт 5025) и HTTP (порт 80, если
+   установлена веб-панель). USB-кабель между ПК и прибором не используется.
+2. **USB-флешка:** флешка, отформатированная в **FAT32** (MBR), — для файлов прошивки
+   мастера (`16R1_ORIG.ADS`, `16R1_15TO16.ADS`, `16R1_TELNET.ADS`). Мастер проверяет
+   FAT32 + MBR и при необходимости может отформатировать флешку (UAC, все данные стираются).
+   Флешка используется только для *Firmware Update* прибора; это не подключение ПК к
+   прибору.
+3. Windows 10/11 x64; PowerShell 5.1 (встроенный) для проверки/форматирования флешки; права
+   администратора — только для форматирования флешки (UAC); папка с утилитой должна быть
+   доступна для записи (`backups\`, `logs\`, `data\`); при первом запуске разрешить
+   входящие подключения в брандмауэре Windows для частной сети; интернет на целевом ПК не
+   нужен.
+
 ### Рекомендуемый способ: SigModdER
 
-1. Скачайте `SigModdER_beta03.zip` по ссылке вверху (Releases) и распакуйте в любую папку с
-   правом записи (например, `C:\SigModdER\`). Рядом должны лежать `SigModdER_beta03.exe`,
-   `mods\` и `web\`.
-2. Подключите прибор к локальной сети (Ethernet) и к ПК (одна подсеть / DHCP или
-   статический IP). Для первой установки также понадобится USB-флешка (FAT32, MBR).
-3. Запустите `SigModdER_beta03.exe`. Подключитесь по IP с прибора. Если прибор на 15R1,
-   мастер подготовит флешку с `16R1_15TO16.ADS` и объяснит, как прошить его через
-   *Firmware Update*; прошивку запускаете вы сами.
+1. Скачайте архив релиза по ссылке **Releases** вверху и распакуйте в любую папку с правом
+   записи (например, `C:\SigModdER\`). Рядом должны лежать EXE утилиты, `mods\` и `web\`.
+2. Настройте сеть: подключите прибор к LAN и включите DHCP или статический IP в подсети ПК;
+   для подключения используется IP, показанный на приборе.
+3. Запустите EXE утилиты. Если прибор на 15R1, мастер подготовит флешку с
+   `16R1_15TO16.ADS` и объяснит, как прошить его через *Firmware Update*; прошивку
+   запускаете вы сами.
 4. Нажмите **«Открыть мастер»** и пройдите 5 шагов (флешка → чистый 16R1 → проверка
    сети/DHCP → временный telnet на 90 % → автонастройка и мод). Когда после SCPI-проверки
    панель в Remote, нажмите на приборе **Shift (Local)**.
-5. В мастере выберите `20261228-1456_326eaa51_ui_ext.app` из `mods/` и нажмите
+5. В мастере выберите сборку из `mods/` (свежая — сверху) и нажмите
    **«Установить выбранный мод»**. Дождитесь перезагрузки и SCPI-проверки; при
    необходимости снова нажмите **Shift (Local)**.
 6. **Веб-панель:** в главном окне в карточке «Веб-панель» нажмите
-   **«Установить/Переустановить»** (при желании сначала «Проверить»). Панель
-   `SigModWeb_beta001` ставится с автозапуском и mDNS, без перезагрузки. Откройте
-   `http://<ip>/` или `http://sdm.local/` кнопкой **«Открыть в браузере»**.
+   **«Установить/Переустановить»** (при желании сначала «Проверить»). Панель из `web/`
+   ставится с автозапуском и mDNS, без перезагрузки. Откройте `http://<ip>/` или
+   `http://sdm.local/` кнопкой **«Открыть в браузере»**.
 7. **Настройки мода:** нажмите **«Настройки мода (XML)…»** в утилите или шестерёнку в
    веб-панели. Выберите тему (сток / тёмная / светлая), разряды по скоростям (5/6/7),
    поисковую пищалку CONTINUITY и зоны диодной пищалки; **«Сохранить»** — применится за
@@ -1183,7 +1281,7 @@ cd /usr/bin/siglent/usr/webui && setsid ./sdmwebd >/tmp/sdmwebd.log 2>&1 < /dev/
 ```sh
 mount -o remount,rw /usr/bin/siglent
 cp /usr/bin/siglent/sdm.app /usr/bin/siglent/sdm.app.orig   # сток для отката (если ещё не сохранён)
-cp /tmp/20261228-1456_326eaa51_ui_ext.app /usr/bin/siglent/sdm_mod.app
+cp /tmp/<mod-build>.app /usr/bin/siglent/sdm_mod.app
 chmod 755 /usr/bin/siglent/sdm_mod.app
 # в /usr/bin/siglent должен остаться ровно один *.app
 ls /usr/bin/siglent/*.app
@@ -1200,7 +1298,7 @@ reboot
 - Прибор: `*IDN?` → `SDM3055X-E 2.02.01.16R1`; `SYST:ERR?` → `0,"No error"`.
 - Зелёная строка утилиты показывает серийный номер, telnet, DHCP, мод и калибровку.
 - Откройте веб-панель по IP прибора или `http://sdm.local/`: в шапке версия демона
-  (`beta001`) и живой PID.
+  и живой PID.
 - Файл калибровки на приборе должен остаться прежним:
   `firmdata0/DMM_calibration.xml`, MD5 `a308404dab413150cdaa734804e8900c`.
 
@@ -1208,16 +1306,15 @@ reboot
 
 ## 7. Проверка и контрольные суммы
 
-MD5 файлов релиза (утилита проверяет их сама):
+Утилита сама проверяет файлы пакета: каждый элемент сверяется по MD5, результат пишется в
+журнал. В имени файла мода зашиты первые 8 hex-символов его MD5:
 
-| Файл | Размер, байт | MD5 |
-|---|---:|---|
-| `mods/20261228-1456_326eaa51_ui_ext.app` | 7 731 368 | `326eaa51fbb659857d2f839f01d2ea57` |
-| `web/SigModWeb_beta001` | 213 900 | `bde0e2586a2eaf7b9dda8e582c807130` |
-| `SigModdER_beta03.exe` | 123 341 802 | `1dc9d1cf412847d8e8603039d5c44a18` |
-| `SigModdER_beta03.zip` | 126 179 390 | `ef5d3e6a33d148a004b4db4072260ca4` |
+```text
+YYYYMMDD-HHMM_<первые 8 hex MD5>_<название>.app
+```
 
-Справочные файлы, встроенные в EXE (для сверки):
+MD5 текущего архива релиза публикуется на странице **Releases**. Справочные файлы,
+встроенные в утилиту (стоковое приложение и прошивочные ассеты), не меняются:
 
 | Файл | Размер, байт | MD5 | Назначение |
 |---|---:|---|---|
@@ -1227,15 +1324,13 @@ MD5 файлов релиза (утилита проверяет их сама):
 | `NET.ADS` | 35 656 519 | `0fae8ed55c7c2133b4bf2b2ecb5eb245` | временный telnet (`16R1_TELNET.ADS`) |
 
 - `sdm_mod.xml` пишется атомарно; размер ограничен 511 байтами.
-- Имя файла мода должно соответствовать схеме
-  `YYYYMMDD-HHMM_<первые 8 hex MD5>_<название>.app`; утилита сверяет MD5 до установки.
-- MD5 `SigModdER_beta03.zip` считается по самому ZIP-контейнеру: при перепаковке архива он
-  изменится — пересчитайте перед публикацией.
+- Утилита не поставит мод, если MD5 из имени файла не совпадает с содержимым.
+- После скачивания сверьте MD5 архива со значением на странице Releases:
 
 ```powershell
 # Windows PowerShell / cmd
-Get-FileHash -Algorithm MD5 .\SigModdER_beta03.zip
-certutil -hashfile .\SigModdER_beta03.zip MD5
+Get-FileHash -Algorithm MD5 .\SigModdER_*.zip
+certutil -hashfile .\SigModdER_*.zip MD5
 ```
 
 ---
@@ -1277,9 +1372,9 @@ certutil -hashfile .\SigModdER_beta03.zip MD5
 
 ## 9. Ограничения и замечания
 
-- **Только 16R1.** Сборка рассчитана на прошивку 2.02.01.16R1. С 15R1 сначала прошейте
-  `16R1_15TO16.ADS` на приборе через *Firmware Update*; мастер подготовит флешку и объяснит
-  шаги (саму прошивку он не запускает).
+- **Только 16R1.** Сборка рассчитана на прошивку 2.02.01.16R1. Полный сценарий начинается с
+  15R1: мастер подготовит флешку с `16R1_15TO16.ADS` и объяснит шаги; саму прошивку через
+  *Firmware Update* запускаете вы на приборе (мастер её не запускает).
 - **Калибровка и алгоритмы измерения не меняются.** Мод — это патч интерфейса и логики
   управления; тракт измерения, АЦП и калибровка стоковые. Исправление SCPI 2W лишь убирает
   лишний вызов обновления UI.
